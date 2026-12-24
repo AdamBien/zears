@@ -58,8 +58,24 @@ A failing file lists every verdict, followed by the stack traces:
 - An exception thrown between the statements ends the run. It is listed as `outside shall`, after the verdicts collected so far.
 - The id is a string or any object whose `toString()` starts with the id, such as an enum constant.
 - When several rows cover one statement, append what tells them apart: `"R4.1 — a blank instruction"`.
-- `If … then` does not always mean an exception. Use `rejects` where the statement says reject, refuse or fail and the code throws; otherwise assert the response.
 - `assert` needs `-ea`, which zunit sets.
+
+## EARS styles
+
+Every style ends in a response, so `shall` covers all six. The style determines what the check does:
+
+| Style | Statement | Check |
+|---|---|---|
+| Ubiquitous | `The <system> shall <response>` | assert the invariant |
+| Event-driven | `When <trigger>, the <system> shall <response>` | trigger, assert the response |
+| State-driven | `While <state>, the <system> shall <response>` | establish the state, assert the response |
+| Optional feature | `Where <feature>, the <system> shall <response>` | enable the feature, trigger, assert the response |
+| Unwanted behaviour | `If <trigger>, then the <system> shall <response>` | trigger, assert the rejection with `rejects` or the response |
+| Complex | `While <state>, when <trigger>, the <system> shall <response>` | establish the state, trigger, assert the response |
+
+- `If … then` does not always mean an exception. Use `rejects` where the statement says reject, refuse or fail and the code throws; otherwise assert the response.
+- Ubiquitous and state-driven statements hold at all times, a check samples one moment. Cover them with several rows: `"R2.1 — after a restart"`.
+- Enable an optional feature in the test. A `shall` skipped by an `if` is missing from the report.
 
 ## Tests
 

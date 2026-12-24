@@ -8,9 +8,9 @@ import java.util.stream.Collectors;
 
 /// Assertions that report per requirement id. Does not parse EARS.
 ///
-/// Copied unchanged from https://github.com/AdamBien/zears — update by overwriting this file.
+/// Copied unchanged from [zears](https://github.com/AdamBien/zears) — update by overwriting this file.
 ///
-/// `verify` is the only way to obtain an instance, so the verdicts are always reported.
+/// [#verify(Consumer)] is the only way to obtain an instance, so the verdicts are always reported.
 /// ```java
 /// Ears.verify(ears -> {
 ///     ears.shall("R1.1", () -> { assert Checkout.placeOrder(cart).confirmed() : "not confirmed"; });
@@ -18,8 +18,11 @@ import java.util.stream.Collectors;
 ///     ears.unwritten("R1.3");
 /// });
 /// ```
+/// [#shall(Object, Check)] covers all six [EARS styles](https://github.com/AdamBien/zears#ears-styles);
+/// [#rejects(Class, Check)] helps where an unwanted behaviour is answered with an exception.
 public class Ears {
 
+    /// A check for [#shall(Object, Check)] or a trigger for [#rejects(Class, Check)]; may throw anything.
     @FunctionalInterface
     public interface Check {
         void run() throws Throwable;
@@ -66,12 +69,13 @@ public class Ears {
         verdicts.add(new Verdict(id, failureOf(check)));
     }
 
-    /// Keeps a statement red until its assertion is written.
+    /// Keeps a statement red until its assertion is written and [#shall(Object, Check)] replaces it.
     public void unwritten(Object id) {
         verdicts.add(new Verdict(id, Optional.of(new AssertionError("assertion not written"))));
     }
 
     /// Fails unless the trigger throws the expected type; returns the exception for further checks.
+    /// Call it within [#shall(Object, Check)], otherwise its failure ends the run.
     public static <T extends Throwable> T rejects(Class<T> rejection, Check trigger) {
         var expected = rejection.getSimpleName();
         var thrown = failureOf(trigger)
