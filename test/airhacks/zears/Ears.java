@@ -107,6 +107,7 @@ public class Ears {
 
     /// Like [#shall(Object, Check)], and quotes the requirement statement when the check fails.
     public void shall(Object id, String statement, Check check) {
+        requireLabel(id, statement);
         failureOf(check).ifPresentOrElse(
                 failure -> failed(id, statement, failure),
                 () -> verdicts.add(new Verdict(id, statement, Optional.empty())));
@@ -131,6 +132,7 @@ public class Ears {
 
     /// Like [#unwritten(Object)], and quotes the requirement statement the assertion has to cover.
     public void unwritten(Object id, String statement) {
+        requireLabel(id, statement);
         failed(id, statement, new AssertionError("assertion not written"));
     }
 
@@ -143,6 +145,11 @@ public class Ears {
         if (rejection.isInstance(thrown))
             return rejection.cast(thrown);
         throw new AssertionError("expected %s but got %s".formatted(expected, thrown), thrown);
+    }
+
+    static void requireLabel(Object id, String statement) {
+        Objects.requireNonNull(id, "the requirement id is null");
+        Objects.requireNonNull(statement, () -> "the statement of %s is null".formatted(id));
     }
 
     static void require(Condition condition) throws Throwable {

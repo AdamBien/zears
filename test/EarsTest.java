@@ -28,6 +28,7 @@ void main() {
     stackTracesEndAtTheStatement();
     cyclicCausesAreReported();
     failingSetupKeepsEarlierVerdicts();
+    missingLabelsAreNamed();
     unwrittenAssertionsAreRed();
     disabledAssertionsAreRefused();
     rejectionIsReturned();
@@ -171,6 +172,38 @@ void failingSetupKeepsEarlierVerdicts() {
 void setupFailsAfterTheFirstStatement(Ears ears) {
     ears.shall("R1.1", this::wrongTotal);
     throw new IllegalStateException("no database");
+}
+
+/// A missing id or statement is a mistake in the test. It must neither pass unnoticed nor destroy the report
+/// with the verdicts collected so far.
+void missingLabelsAreNamed() {
+    expectReport(this::missingStatement, """
+            2 of 2 checks failed
+            ✗ R1.1 — wrong total
+                at EarsTest.wrongTotal(EarsTest.java)
+            ✗ outside shall — java.lang.NullPointerException: the statement of R1.2 is null
+                at EarsTest.missingStatement(EarsTest.java)""");
+    expectReport(this::missingId, """
+            1 of 1 checks failed
+            ✗ outside shall — java.lang.NullPointerException: the requirement id is null
+                at EarsTest.missingId(EarsTest.java)""");
+    expectReport(this::missingUnwrittenStatement, """
+            1 of 1 checks failed
+            ✗ outside shall — java.lang.NullPointerException: the statement of R1.3 is null
+                at EarsTest.missingUnwrittenStatement(EarsTest.java)""");
+}
+
+void missingStatement(Ears ears) {
+    ears.shall("R1.1", this::wrongTotal);
+    ears.shall("R1.2", null, () -> {});
+}
+
+void missingId(Ears ears) {
+    ears.shall(null, () -> {});
+}
+
+void missingUnwrittenStatement(Ears ears) {
+    ears.unwritten("R1.3", null);
 }
 
 /// A generated test starts without assertions. Each missing one is an open task, not a passed check.
