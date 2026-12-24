@@ -1,7 +1,6 @@
 import airhacks.zears.Ears;
 
-/// Plain asserts on purpose: a broken Ears must not judge itself.
-
+/// Stands for the generated `Requirement.Rn`: the constant is the id, `toString()` is what the report shows.
 enum Rn {
     R1_1;
 
@@ -11,6 +10,10 @@ enum Rn {
     }
 }
 
+/// Specifies what [Ears] promises to the reader of a failing test: a verdict for every statement with enough
+/// context to fix it, and a failure where a test would otherwise pass by accident.
+///
+/// Plain asserts on purpose: a broken Ears must not judge itself.
 void main() {
     passingStatementsStaySilent();
     everyStatementGetsAVerdict();
@@ -31,10 +34,13 @@ void main() {
     differentExceptionFailsAndIsKept();
 }
 
+/// A green run needs no attention: no exception and therefore no report.
 void passingStatementsStaySilent() {
     Ears.verify(ears -> ears.shall("R1.1", () -> {}));
 }
 
+/// The core feature: one failure never hides the next. Failed and passed statements are listed
+/// in the order they ran, whether the id is a string or an enum constant.
 void everyStatementGetsAVerdict() {
     expectReport(this::twoOfThreeFail, """
             2 of 3 checks failed
@@ -51,6 +57,7 @@ void twoOfThreeFail(Ears ears) {
     ears.shall("R1.3", "The BC shall pass.", () -> {});
 }
 
+/// An id alone does not say what the system has to do. The quoted requirement saves the lookup in the spec.
 void failedStatementIsQuoted() {
     expectReport(ears -> ears.shall("R1.1", "The BC shall add the prices.", this::wrongTotal), """
             1 of 1 checks failed
@@ -59,6 +66,7 @@ void failedStatementIsQuoted() {
                 at EarsTest.wrongTotal(EarsTest.java)""");
 }
 
+/// Lines of a long message must not be mistaken for verdicts of their own.
 void multilineReasonsAreIndented() {
     expectReport(ears -> ears.shall("R1.1", this::twoLines), """
             1 of 1 checks failed
@@ -67,6 +75,7 @@ void multilineReasonsAreIndented() {
                 at EarsTest.twoLines(EarsTest.java)""");
 }
 
+/// A bare `assert` carries no reason. The report names the omission instead of printing `java.lang.AssertionError`.
 void missingMessageIsNamed() {
     expectReport(ears -> ears.shall("R1.1", this::silent), """
             1 of 1 checks failed
@@ -74,6 +83,7 @@ void missingMessageIsNamed() {
                 at EarsTest.silent(EarsTest.java)""");
 }
 
+/// Nobody fixes `Integer.parseInt`. The location is the first line outside the JDK.
 void failuresInsideTheJDKPointToTheCaller() {
     expectReport(ears -> ears.shall("R1.1", this::notANumber), """
             1 of 1 checks failed
@@ -81,6 +91,7 @@ void failuresInsideTheJDKPointToTheCaller() {
                 at EarsTest.notANumber(EarsTest.java)""");
 }
 
+/// `() -> order.confirmed()` reads like an assertion, so its result must not be ignored.
 void falseConditionFails() {
     expectReport(this::falseConditions, """
             2 of 2 checks failed
@@ -96,14 +107,18 @@ void falseConditions(Ears ears) {
     ears.shall("R1.2", "The BC shall confirm the order.", this::unconfirmed);
 }
 
+/// The counterpart: a boolean check is judged by its result, not rejected for having one.
 void trueConditionPasses() {
     Ears.verify(ears -> ears.shall("R1.1", () -> !unconfirmed()));
 }
 
+/// An accidentally empty list of cases would leave its requirements unchecked and still be green.
 void verifyWithoutStatementsFails() {
     expectReport(_ -> {}, "nothing was checked — verify needs at least one shall or unwritten");
 }
 
+/// The report summarizes, it does not replace: the original exception stays available as suppressed,
+/// and the reported location is its first frame, line number included.
 void failuresAreKeptWithTheirLine() {
     var failure = new AssertionError("wrong total");
     var verdict = failing(ears -> ears.shall("R1.1", () -> { throw failure; }));
@@ -113,6 +128,8 @@ void failuresAreKeptWithTheirLine() {
     assert verdict.getMessage().endsWith(location) : "expected %s in %s".formatted(location, verdict.getMessage());
 }
 
+/// Frames of [Ears] and the launcher bury the useful lines. What remains leads from the failure
+/// to the `shall` that ran it, for the exception and for its cause.
 void stackTracesEndAtTheStatement() {
     var failure = failing(this::rejectsTheWrongType).getSuppressed()[0];
     var frames = methodsOf(failure);
@@ -125,6 +142,7 @@ void rejectsTheWrongType(Ears ears) {
     ears.shall("R1.1", this::wrongType);
 }
 
+/// Setup code between the statements can fail as well. It ends the run, but the verdicts collected so far survive.
 void failingSetupKeepsEarlierVerdicts() {
     expectReport(this::setupFailsAfterTheFirstStatement, """
             2 of 2 checks failed
@@ -139,6 +157,7 @@ void setupFailsAfterTheFirstStatement(Ears ears) {
     throw new IllegalStateException("no database");
 }
 
+/// A generated test starts without assertions. Each missing one is an open task, not a passed check.
 void unwrittenAssertionsAreRed() {
     expectReport(this::unwrittenStatements, """
             2 of 2 checks failed
@@ -154,6 +173,7 @@ void unwrittenStatements(Ears ears) {
     ears.unwritten("R1.5", "The BC shall send a receipt.");
 }
 
+/// Without `-ea` every `assert` passes. Refusing to run prevents the false green, and the message names the remedy.
 void disabledAssertionsAreRefused() {
     var loader = Ears.class.getClassLoader();
     loader.setClassAssertionStatus(Ears.class.getName(), false);
@@ -168,17 +188,20 @@ void disabledAssertionsAreRefused() {
     throw new AssertionError("expected a refusal without -ea but the statements ran");
 }
 
+/// An expected exception is returned, so the test can check its message or cause.
 void rejectionIsReturned() {
     var thrown = new IllegalArgumentException("empty cart");
     var rejection = Ears.rejects(IllegalArgumentException.class, () -> { throw thrown; });
     assert rejection == thrown : "expected the thrown exception but got " + rejection;
 }
 
+/// A missing rejection is the failure `rejects` exists for: the system accepted what it had to refuse.
 void acceptedTriggerFails() {
     var message = failedRejection(() -> {}).getMessage();
     assert "expected IllegalArgumentException but the trigger was accepted".equals(message) : "got " + message;
 }
 
+/// The wrong exception is not a rejection. It is kept as the cause, because it shows what went wrong instead.
 void differentExceptionFailsAndIsKept() {
     var thrown = new IllegalStateException("closed");
     var failure = failedRejection(() -> { throw thrown; });
