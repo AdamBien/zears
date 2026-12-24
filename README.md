@@ -92,6 +92,8 @@ Run `zunit` in the project root.
 
 ## References
 
+- [EARS](https://alistairmavin.com/ears/) — Easy Approach to Requirements Syntax, by Alistair Mavin
+- [Kiro feature specs](https://kiro.dev/docs/specs/feature-specs/) — requirements in EARS notation
 - [airails.dev](https://airails.dev) — AI-powered development with skills
 - [sbce.dev](https://sbce.dev) — Spec-driven BCE, the source of the requirement ids
 - [bce.design](https://bce.design) — Boundary-Control-Entity architecture
