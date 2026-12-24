@@ -89,3 +89,9 @@ Every style ends in a response, so `shall` covers all six. The style determines 
 ## Tests
 
 Run `zunit` in the project root.
+
+## References
+
+- [airails.dev](https://airails.dev) — AI-powered development with skills
+- [sbce.dev](https://sbce.dev) — Spec-driven BCE, the source of the requirement ids
+- [bce.design](https://bce.design) — Boundary-Control-Entity architecture
