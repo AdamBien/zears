@@ -2,9 +2,11 @@ package airhacks.zears;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /// Assertions that report per requirement id. Does not parse EARS.
 ///
@@ -14,7 +16,8 @@ import java.util.stream.Collectors;
 /// ```java
 /// Ears.verify(ears -> {
 ///     ears.shall("R1.1", () -> { assert Checkout.placeOrder(cart).confirmed() : "not confirmed"; });
-///     ears.shall("R1.2", () -> Ears.rejects(EmptyCart.class, () -> Checkout.placeOrder(empty)));
+///     ears.shall("R1.2", "If the cart is empty, then the BC shall reject the request.",
+///             () -> Ears.rejects(EmptyCart.class, () -> Checkout.placeOrder(empty)));
 ///     ears.unwritten("R1.3");
 /// });
 /// ```
@@ -28,19 +31,42 @@ public class Ears {
         void run() throws Throwable;
     }
 
-    record Verdict(Object id, Optional<Throwable> failure) {
+    record Verdict(Object id, String statement, Optional<Throwable> failure) {
+
+        static final String NEXT_LINE = "\n    ";
 
         @Override
         public String toString() {
             return failure
-                    .map(reason -> "✗ %s — %s".formatted(id, reasonOf(reason)))
+                    .map(reason -> "✗ %s — %s".formatted(id, explain(reason)))
                     .orElseGet(() -> "✓ %s".formatted(id));
         }
 
+        String explain(Throwable failure) {
+            return Stream.of(reasonOf(failure).lines(), statement.lines(), locationOf(failure).stream())
+                    .flatMap(lines -> lines)
+                    .collect(Collectors.joining(NEXT_LINE));
+        }
+
         static String reasonOf(Throwable failure) {
-            return failure instanceof AssertionError && failure.getMessage() != null
-                    ? failure.getMessage()
-                    : failure.toString();
+            if (!(failure instanceof AssertionError))
+                return failure.toString();
+            var message = failure.getMessage();
+            return message == null || message.isBlank()
+                    ? "assertion without a message"
+                    : message.strip();
+        }
+
+        static Optional<String> locationOf(Throwable failure) {
+            return Stream.of(failure.getStackTrace())
+                    .filter(frame -> !isJDK(frame))
+                    .findFirst()
+                    .map(frame -> "at " + frame);
+        }
+
+        static boolean isJDK(StackTraceElement frame) {
+            var module = frame.getModuleName();
+            return module != null && (module.startsWith("java.") || module.startsWith("jdk."));
         }
     }
 
@@ -54,11 +80,13 @@ public class Ears {
 
     /// Runs the statements, then fails with every verdict in the order they ran, if at least one of them failed.
     /// An exception thrown between the statements ends the run and is reported after the verdicts collected so far.
+    /// Refuses to run without `-ea`, because every `assert` would pass.
     public static void verify(Consumer<Ears> statements) {
+        if (!Ears.class.desiredAssertionStatus())
+            throw new IllegalStateException("assertions are disabled, every assert would pass — run with zunit or java -ea");
         var ears = new Ears();
         failureOf(() -> statements.accept(ears))
-                .map(failure -> new Verdict(OUTSIDE_SHALL, Optional.of(failure)))
-                .ifPresent(ears.verdicts::add);
+                .ifPresent(failure -> ears.failed(OUTSIDE_SHALL, "", failure));
         ears.report();
     }
 
@@ -66,12 +94,19 @@ public class Ears {
     /// The id is anything whose `toString()` starts with the requirement id. When several rows cover
     /// one statement, append what tells them apart: `R4.1 — a blank instruction`.
     public void shall(Object id, Check check) {
-        verdicts.add(new Verdict(id, failureOf(check)));
+        shall(id, "", check);
+    }
+
+    /// Like [#shall(Object, Check)], and quotes the requirement statement when the check fails.
+    public void shall(Object id, String statement, Check check) {
+        failureOf(check).ifPresentOrElse(
+                failure -> failed(id, statement, failure),
+                () -> verdicts.add(new Verdict(id, statement, Optional.empty())));
     }
 
     /// Keeps a statement red until its assertion is written and [#shall(Object, Check)] replaces it.
     public void unwritten(Object id) {
-        verdicts.add(new Verdict(id, Optional.of(new AssertionError("assertion not written"))));
+        failed(id, "", new AssertionError("assertion not written"));
     }
 
     /// Fails unless the trigger throws the expected type; returns the exception for further checks.
@@ -83,6 +118,25 @@ public class Ears {
         if (rejection.isInstance(thrown))
             return rejection.cast(thrown);
         throw new AssertionError("expected %s but got %s".formatted(expected, thrown), thrown);
+    }
+
+    void failed(Object id, String statement, Throwable failure) {
+        Stream.iterate(failure, Objects::nonNull, Throwable::getCause)
+                .forEach(Ears::keepTestFrames);
+        verdicts.add(new Verdict(id, statement, Optional.of(failure)));
+    }
+
+    /// Drops the frames of Ears and everything that called [#verify(Consumer)], usually the launcher.
+    static void keepTestFrames(Throwable failure) {
+        var frames = Stream.of(failure.getStackTrace())
+                .takeWhile(frame -> !(isEars(frame) && "verify".equals(frame.getMethodName())))
+                .filter(frame -> !isEars(frame))
+                .toArray(StackTraceElement[]::new);
+        failure.setStackTrace(frames);
+    }
+
+    static boolean isEars(StackTraceElement frame) {
+        return Ears.class.getName().equals(frame.getClassName());
     }
 
     void report() {

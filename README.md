@@ -23,7 +23,7 @@ import airhacks.zears.Ears;
 void main() {
     Ears.verify(ears -> {
         ears.shall("R1.1", this::confirmsTheOrder);
-        ears.shall("R1.2", this::rejectsAnEmptyCart);
+        ears.shall("R1.2", "If the cart is empty, then the BC shall reject the request.", this::rejectsAnEmptyCart);
         ears.unwritten("R1.3");
     });
 }
@@ -39,26 +39,31 @@ void rejectsAnEmptyCart() {
 }
 ```
 
-A failing file lists every verdict, followed by the stack traces:
+A failing file lists every verdict with its location, followed by the stack traces without the frames of `Ears` and the launcher:
 
 ```
 2 of 3 checks failed
 ✓ R1.1
 ✗ R1.2 — expected IllegalArgumentException but the trigger was accepted
+    If the cart is empty, then the BC shall reject the request.
+    at CheckoutTest.rejectsAnEmptyCart(CheckoutTest.java:17)
 ✗ R1.3 — assertion not written
+    at CheckoutTest.lambda$main$0(CheckoutTest.java:7)
 ```
 
 | Method | Purpose |
 |---|---|
 | `verify(statements)` | runs the statements, then reports all verdicts; the only way to obtain an `Ears` |
 | `shall(id, check)` | runs the check and keeps its verdict; the next statement runs either way |
+| `shall(id, statement, check)` | also quotes the requirement statement when the check fails |
 | `rejects(type, trigger)` | fails unless the trigger throws the type; returns the exception |
 | `unwritten(id)` | keeps a statement red until its assertion is written |
 
 - An exception thrown between the statements ends the run. It is listed as `outside shall`, after the verdicts collected so far.
 - The id is a string or any object whose `toString()` starts with the id, such as an enum constant.
 - When several rows cover one statement, append what tells them apart: `"R4.1 — a blank instruction"`.
-- `assert` needs `-ea`, which zunit sets.
+- Give every `assert` a message with the expected and the actual value. `Ears` adds the location and the statement, but does not know the values.
+- `assert` needs `-ea`, which zunit sets. `verify` refuses to run without it, because every `assert` would pass.
 
 ## EARS styles
 
