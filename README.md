@@ -21,11 +21,11 @@ Tests have to be placed directly in `test/` or `src/test/java/`. Java's source l
 import airhacks.zears.Ears;
 
 void main() {
-    try (var ears = new Ears()) {
+    Ears.verify(ears -> {
         ears.shall("R1.1", this::confirmsTheOrder);
         ears.shall("R1.2", this::rejectsAnEmptyCart);
         ears.unwritten("R1.3");
-    }
+    });
 }
 
 void confirmsTheOrder() {
@@ -50,11 +50,12 @@ A failing file lists every verdict, followed by the stack traces:
 
 | Method | Purpose |
 |---|---|
+| `verify(statements)` | runs the statements, then reports all verdicts; the only way to obtain an `Ears` |
 | `shall(id, check)` | runs the check and keeps its verdict; the next statement runs either way |
 | `rejects(type, trigger)` | fails unless the trigger throws the type; returns the exception |
 | `unwritten(id)` | keeps a statement red until its assertion is written |
 
-- Always use try-with-resources. The verdicts are reported on `close()`; without it a failure goes unnoticed.
+- An exception thrown between the statements ends the run. It is listed as `outside shall`, after the verdicts collected so far.
 - The id is a string or any object whose `toString()` starts with the id, such as an enum constant.
 - When several rows cover one statement, append what tells them apart: `"R4.1 — a blank instruction"`.
 - `If … then` does not always mean an exception. Use `rejects` where the statement says reject, refuse or fail and the code throws; otherwise assert the response.

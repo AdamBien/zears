@@ -15,6 +15,7 @@ void main() {
     passingStatementsStaySilent();
     everyStatementGetsAVerdict();
     failuresKeepTheirStackTraces();
+    failingSetupKeepsEarlierVerdicts();
     unwrittenAssertionsAreRed();
     rejectionIsReturned();
     acceptedTriggerFails();
@@ -22,9 +23,7 @@ void main() {
 }
 
 void passingStatementsStaySilent() {
-    try (var ears = new Ears()) {
-        ears.shall("R1.1", () -> {});
-    }
+    Ears.verify(ears -> ears.shall("R1.1", () -> {}));
 }
 
 void everyStatementGetsAVerdict() {
@@ -45,6 +44,20 @@ void failuresKeepTheirStackTraces() {
     var failure = new AssertionError("wrong total");
     var suppressed = List.of(failing(ears -> ears.shall("R1.1", () -> { throw failure; })).getSuppressed());
     assert List.of(failure).equals(suppressed) : "expected the original failure but got " + suppressed;
+}
+
+void failingSetupKeepsEarlierVerdicts() {
+    var message = failing(this::setupFailsAfterTheFirstStatement).getMessage();
+    var expected = """
+            2 of 2 checks failed
+            ✗ R1.1 — wrong total
+            ✗ outside shall — java.lang.IllegalStateException: no database""";
+    assert expected.equals(message) : "expected\n%s\nbut got\n%s".formatted(expected, message);
+}
+
+void setupFailsAfterTheFirstStatement(Ears ears) {
+    ears.shall("R1.1", () -> { throw new AssertionError("wrong total"); });
+    throw new IllegalStateException("no database");
 }
 
 void unwrittenAssertionsAreRed() {
@@ -72,8 +85,8 @@ void differentExceptionFailsAndIsKept() {
 }
 
 static AssertionError failing(Consumer<Ears> statements) {
-    try (var ears = new Ears()) {
-        statements.accept(ears);
+    try {
+        Ears.verify(statements);
     } catch (AssertionError verdict) {
         return verdict;
     }
