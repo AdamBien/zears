@@ -58,7 +58,11 @@ A failing file lists every verdict with its location, followed by the stack trac
 | `shall(id, statement, check)` | also quotes the requirement statement when the check fails |
 | `rejects(type, trigger)` | fails unless the trigger throws the type; returns the exception |
 | `unwritten(id)` | keeps a statement red until its assertion is written |
+| `unwritten(id, statement)` | also quotes the requirement statement |
 
+- A check that returns a `boolean` fails on `false`: `() -> order.confirmed()`. Prefer an `assert` with a message, it names the actual value.
+- A reference to an overloaded method is ambiguous for `shall`. Use a lambda instead.
+- `verify` fails without any statement, e.g. when the list of cases is empty.
 - An exception thrown between the statements ends the run. It is listed as `outside shall`, after the verdicts collected so far.
 - The id is a string or any object whose `toString()` starts with the id, such as an enum constant.
 - When several rows cover one statement, append what tells them apart: `"R4.1 — a blank instruction"`.

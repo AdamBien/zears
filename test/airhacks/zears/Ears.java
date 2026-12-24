@@ -31,6 +31,12 @@ public class Ears {
         void run() throws Throwable;
     }
 
+    /// A check for [#shall(Object, Condition)] that answers with a verdict instead of asserting it.
+    @FunctionalInterface
+    public interface Condition {
+        boolean holds() throws Throwable;
+    }
+
     record Verdict(Object id, String statement, Optional<Throwable> failure) {
 
         static final String NEXT_LINE = "\n    ";
@@ -80,6 +86,7 @@ public class Ears {
 
     /// Runs the statements, then fails with every verdict in the order they ran, if at least one of them failed.
     /// An exception thrown between the statements ends the run and is reported after the verdicts collected so far.
+    /// Fails without any statement, because an empty list of cases would pass unnoticed.
     /// Refuses to run without `-ea`, because every `assert` would pass.
     public static void verify(Consumer<Ears> statements) {
         if (!Ears.class.desiredAssertionStatus())
@@ -104,9 +111,26 @@ public class Ears {
                 () -> verdicts.add(new Verdict(id, statement, Optional.empty())));
     }
 
+    /// Fails if the condition is false. Without this method `() -> order.confirmed()` would be taken for a
+    /// [Check] and its result ignored. Prefer an `assert` with a message: it names the actual value.
+    public void shall(Object id, Condition condition) {
+        shall(id, "", condition);
+    }
+
+    /// Like [#shall(Object, Condition)], and quotes the requirement statement when the condition is false.
+    public void shall(Object id, String statement, Condition condition) {
+        Check check = () -> require(condition);
+        shall(id, statement, check);
+    }
+
     /// Keeps a statement red until its assertion is written and [#shall(Object, Check)] replaces it.
     public void unwritten(Object id) {
-        failed(id, "", new AssertionError("assertion not written"));
+        unwritten(id, "");
+    }
+
+    /// Like [#unwritten(Object)], and quotes the requirement statement the assertion has to cover.
+    public void unwritten(Object id, String statement) {
+        failed(id, statement, new AssertionError("assertion not written"));
     }
 
     /// Fails unless the trigger throws the expected type; returns the exception for further checks.
@@ -118,6 +142,11 @@ public class Ears {
         if (rejection.isInstance(thrown))
             return rejection.cast(thrown);
         throw new AssertionError("expected %s but got %s".formatted(expected, thrown), thrown);
+    }
+
+    static void require(Condition condition) throws Throwable {
+        if (!condition.holds())
+            throw new AssertionError("the check returned false");
     }
 
     void failed(Object id, String statement, Throwable failure) {
@@ -140,6 +169,8 @@ public class Ears {
     }
 
     void report() {
+        if (verdicts.isEmpty())
+            throw new AssertionError("nothing was checked — verify needs at least one shall or unwritten");
         var failures = verdicts.stream()
                 .map(Verdict::failure)
                 .flatMap(Optional::stream)

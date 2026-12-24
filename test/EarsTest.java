@@ -18,6 +18,9 @@ void main() {
     multilineReasonsAreIndented();
     missingMessageIsNamed();
     failuresInsideTheJDKPointToTheCaller();
+    falseConditionFails();
+    trueConditionPasses();
+    verifyWithoutStatementsFails();
     failuresAreKeptWithTheirLine();
     stackTracesEndAtTheStatement();
     failingSetupKeepsEarlierVerdicts();
@@ -78,6 +81,29 @@ void failuresInsideTheJDKPointToTheCaller() {
                 at EarsTest.notANumber(EarsTest.java)""");
 }
 
+void falseConditionFails() {
+    expectReport(this::falseConditions, """
+            2 of 2 checks failed
+            ✗ R1.1 — the check returned false
+                at EarsTest.falseConditions(EarsTest.java)
+            ✗ R1.2 — the check returned false
+                The BC shall confirm the order.
+                at EarsTest.falseConditions(EarsTest.java)""");
+}
+
+void falseConditions(Ears ears) {
+    ears.shall("R1.1", this::unconfirmed);
+    ears.shall("R1.2", "The BC shall confirm the order.", this::unconfirmed);
+}
+
+void trueConditionPasses() {
+    Ears.verify(ears -> ears.shall("R1.1", () -> !unconfirmed()));
+}
+
+void verifyWithoutStatementsFails() {
+    expectReport(_ -> {}, "nothing was checked — verify needs at least one shall or unwritten");
+}
+
 void failuresAreKeptWithTheirLine() {
     var failure = new AssertionError("wrong total");
     var verdict = failing(ears -> ears.shall("R1.1", () -> { throw failure; }));
@@ -114,14 +140,18 @@ void setupFailsAfterTheFirstStatement(Ears ears) {
 }
 
 void unwrittenAssertionsAreRed() {
-    expectReport(this::unwrittenStatement, """
-            1 of 1 checks failed
+    expectReport(this::unwrittenStatements, """
+            2 of 2 checks failed
             ✗ R1.4 — assertion not written
-                at EarsTest.unwrittenStatement(EarsTest.java)""");
+                at EarsTest.unwrittenStatements(EarsTest.java)
+            ✗ R1.5 — assertion not written
+                The BC shall send a receipt.
+                at EarsTest.unwrittenStatements(EarsTest.java)""");
 }
 
-void unwrittenStatement(Ears ears) {
+void unwrittenStatements(Ears ears) {
     ears.unwritten("R1.4");
+    ears.unwritten("R1.5", "The BC shall send a receipt.");
 }
 
 void disabledAssertionsAreRefused() {
@@ -155,6 +185,10 @@ void differentExceptionFailsAndIsKept() {
     assert "expected IllegalArgumentException but got java.lang.IllegalStateException: closed".equals(failure.getMessage())
             : "got " + failure.getMessage();
     assert failure.getCause() == thrown : "expected the thrown exception as cause but got " + failure.getCause();
+}
+
+boolean unconfirmed() {
+    return false;
 }
 
 void wrongTotal() {
