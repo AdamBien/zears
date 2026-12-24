@@ -1,6 +1,7 @@
 package airhacks.zears;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -150,7 +151,9 @@ public class Ears {
     }
 
     void failed(Object id, String statement, Throwable failure) {
+        // causes can be cyclic: stop at the first one already seen
         Stream.iterate(failure, Objects::nonNull, Throwable::getCause)
+                .takeWhile(new HashSet<>()::add)
                 .forEach(Ears::keepTestFrames);
         verdicts.add(new Verdict(id, statement, Optional.of(failure)));
     }

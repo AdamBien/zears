@@ -26,6 +26,7 @@ void main() {
     verifyWithoutStatementsFails();
     failuresAreKeptWithTheirLine();
     stackTracesEndAtTheStatement();
+    cyclicCausesAreReported();
     failingSetupKeepsEarlierVerdicts();
     unwrittenAssertionsAreRed();
     disabledAssertionsAreRefused();
@@ -142,6 +143,21 @@ void rejectsTheWrongType(Ears ears) {
     ears.shall("R1.1", this::wrongType);
 }
 
+/// Two exceptions can name each other as cause. Following them forever would hang the test without any verdict,
+/// so the timeout turns a regression into a failure.
+void cyclicCausesAreReported() {
+    CompletableFuture.runAsync(this::reportCyclicCause)
+            .orTimeout(5, TimeUnit.SECONDS)
+            .join();
+}
+
+void reportCyclicCause() {
+    expectReport(ears -> ears.shall("R1.1", this::cyclicCause), """
+            1 of 1 checks failed
+            ✗ R1.1 — java.lang.IllegalStateException: outer
+                at EarsTest.cyclicCause(EarsTest.java)""");
+}
+
 /// Setup code between the statements can fail as well. It ends the run, but the verdicts collected so far survive.
 void failingSetupKeepsEarlierVerdicts() {
     expectReport(this::setupFailsAfterTheFirstStatement, """
@@ -232,6 +248,12 @@ void silent() {
 
 void notANumber() {
     Integer.parseInt("three");
+}
+
+void cyclicCause() {
+    var outer = new IllegalStateException("outer");
+    outer.initCause(new IllegalStateException("inner", outer));
+    throw outer;
 }
 
 void wrongType() {
